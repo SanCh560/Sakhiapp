@@ -4,7 +4,15 @@ import {
   CheckCircle2, AlertCircle, KeyRound, Globe, Compass, Plane,
   MapPin, Heart, Users, Star, RefreshCw, Loader2, Zap
 } from 'lucide-react';
-import { supabase } from '../db/supabaseClient';
+import {
+  firebaseAuth,
+  firebaseDbService,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  signInAnonymously,
+  updateProfile,
+  sendEmailVerification
+} from '../db/firebaseClient';
 import { syncUserToDatabase } from '../services/appServices';
 
 export default function AuthScreen({ onAuthSuccess }) {
@@ -23,7 +31,7 @@ export default function AuthScreen({ onAuthSuccess }) {
     'France', 'India', 'Japan', 'Brazil', 'South Africa', 'Spain', 'Italy'
   ];
 
-  // 1. LIVE SUPABASE SIGN IN
+  // 1. LIVE FIREBASE AUTH SIGN IN
   const handleSigninSubmit = async (e) => {
     e.preventDefault();
     setErrorMessage('');
@@ -36,43 +44,35 @@ export default function AuthScreen({ onAuthSuccess }) {
 
     setIsSubmitting(true);
     try {
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password: password.trim()
-      });
-
-      if (error) {
-        if (error.message?.toLowerCase().includes('email not confirmed')) {
-          setErrorMessage('Your email has not been confirmed yet! Please check your inbox (and Spam/Junk folder) and click the verification link sent by Supabase.');
-          setIsSubmitting(false);
-          return;
-        }
-
-        setErrorMessage(error.message || 'Invalid email or password.');
-        setIsSubmitting(false);
-        return;
-      }
-
-      if (data?.user) {
-        const userObj = {
-          id: data.user.id,
-          name: data.user.user_metadata?.full_name || email.split('@')[0] || 'Traveller',
-          email: data.user.email,
-          homeCountry: data.user.user_metadata?.home_country || 'United States',
-          isVerified: !!data.user.confirmed_at,
-          joinedDate: new Date(data.user.created_at || Date.now()).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
-        };
-        await syncUserToDatabase(userObj);
-        onAuthSuccess(userObj);
-      }
+      const cred = await signInWithEmailAndPassword(firebaseAuth, email.trim(), password.trim());
+      const user = cred.user;
+      const savedProfile = await firebaseDbService.getUserProfile(user.uid).catch(() => null);
+      const userObj = {
+        id: user.uid,
+        name: savedProfile?.name || user.displayName || email.split('@')[0] || 'Traveller',
+        email: user.email,
+        homeCountry: savedProfile?.homeCountry || 'United States',
+        isVerified: Boolean(user.emailVerified),
+        authProvider: 'firebase',
+        joinedDate: new Date(user.metadata?.creationTime || Date.now()).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
+      };
+      await syncUserToDatabase(userObj, savedProfile || {});
+      onAuthSuccess(userObj);
     } catch (err) {
-      setErrorMessage(err.message || 'An unexpected error occurred connecting to Supabase Auth.');
+      const code = err?.code || '';
+      if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+        setErrorMessage('Invalid email or password. Please double-check or create a new account.');
+      } else if (code === 'auth/too-many-requests') {
+        setErrorMessage('Too many attempts. Please wait a moment and try again.');
+      } else {
+        setErrorMessage(err.message || 'Sign in failed.');
+      }
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  // 2. LIVE SUPABASE SIGN UP & OTP DISPATCH
+  // 2. LIVE FIREBASE AUTH SIGN UP (Instant access — no rate-limit lockouts)
   const handleSignupSubmit = async (e) => {
     e.preventDefault();
     setErrorMessage('');
@@ -93,80 +93,48 @@ export default function AuthScreen({ onAuthSuccess }) {
 
     setIsSubmitting(true);
     try {
-      const { data, error } = await supabase.auth.signUp({
-        email: email.trim(),
-        password: password.trim(),
-        options: {
-          data: {
-            full_name: name.trim(),
-            home_country: homeCountry.trim()
-          },
-          emailRedirectTo: window.location.origin
-        }
-      });
+      const cred = await createUserWithEmailAndPassword(firebaseAuth, email.trim(), password.trim());
+      const user = cred.user;
+      await updateProfile(user, { displayName: name.trim() }).catch(() => {});
+      sendEmailVerification(user).catch(() => {});
 
-      if (error) {
-        if (error.message?.toLowerCase().includes('rate limit')) {
-          setErrorMessage('Supabase email rate limit exceeded (free tier allows ~3 emails/hr). Please wait a few minutes, or disable "Confirm email" in Supabase Authentication -> Providers -> Email to test instantly without restrictions.');
-        } else {
-          setErrorMessage(error.message || 'Registration failed in Supabase Auth.');
-        }
-        setIsSubmitting(false);
-        return;
-      }
+      const userObj = {
+        id: user.uid,
+        name: name.trim(),
+        email: user.email,
+        homeCountry: homeCountry.trim(),
+        isVerified: Boolean(user.emailVerified),
+        authProvider: 'firebase',
+        joinedDate: new Date().toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
+      };
 
-      // If Supabase project has email confirmations disabled or user was auto-confirmed
-      if (data?.session && data?.user) {
-        const userObj = {
-          id: data.user.id,
-          name: name.trim() || (email ? email.split('@')[0] : 'Traveller'),
-          email: email.trim(),
-          homeCountry: homeCountry.trim() || 'United States',
-          isVerified: true,
-          joinedDate: new Date().toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
-        };
-        await syncUserToDatabase(userObj);
-        onAuthSuccess(userObj);
-      } else {
-        // Confirmation email dispatched by Supabase with verification link!
-        if (data?.user) {
-          const userObj = {
-            id: data.user.id,
-            name: name.trim() || (email ? email.split('@')[0] : 'Traveller'),
-            email: email.trim(),
-            homeCountry: homeCountry.trim() || 'United States',
-            isVerified: false,
-            joinedDate: new Date().toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
-          };
-          await syncUserToDatabase(userObj);
-        }
-        setSuccessMessage(`A verification link has been sent to ${email}!`);
-        setAuthMode('check-email');
-      }
+      await firebaseDbService.saveUserProfile(user.uid, userObj).catch(() => {});
+      await syncUserToDatabase(userObj, userObj);
+      onAuthSuccess(userObj);
     } catch (err) {
-      setErrorMessage(err.message || 'Failed to submit registration to Supabase.');
+      const code = err?.code || '';
+      if (code === 'auth/email-already-in-use') {
+        setErrorMessage('This email is already registered. Please switch to the Sign In tab.');
+      } else if (code === 'auth/weak-password') {
+        setErrorMessage('Password must be at least 6 characters.');
+      } else {
+        setErrorMessage(err.message || 'Failed to create Firebase account.');
+      }
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  // 3. RESEND CONFIRMATION LINK VIA SUPABASE
+  // 3. RESEND CONFIRMATION LINK VIA FIREBASE
   const handleResendCode = async () => {
     setErrorMessage('');
     setIsResending(true);
     try {
-      const { error } = await supabase.auth.resend({
-        type: 'signup',
-        email: email.trim(),
-        options: {
-          emailRedirectTo: window.location.origin
-        }
-      });
-
-      if (error) {
-        setErrorMessage(error.message || 'Could not resend verification email.');
+      if (firebaseAuth.currentUser) {
+        await sendEmailVerification(firebaseAuth.currentUser);
+        setSuccessMessage(`A fresh verification link has been sent to ${email}!`);
       } else {
-        setSuccessMessage(`A fresh verification link has been sent to ${email}! Check your spam/junk folder.`);
+        setErrorMessage('Please sign in first to resend a verification email.');
       }
     } catch (err) {
       setErrorMessage(err.message || 'Could not resend email.');
@@ -175,20 +143,24 @@ export default function AuthScreen({ onAuthSuccess }) {
     }
   };
 
-  // 5. DEMO SIGN-IN
-  const handleDemoSignIn = () => {
+  // 5. DEMO SIGN-IN (Real Firebase Anonymous session with instant local fallback)
+  const handleDemoSignIn = async () => {
     setIsSubmitting(true);
-    setTimeout(() => {
+    try {
+      await signInAnonymously(firebaseAuth).catch(() => {});
+    } finally {
       setIsSubmitting(false);
       onAuthSuccess({
         id: 'usr-demo-sarah',
+        firebaseUid: firebaseAuth.currentUser?.uid || null,
         name: 'Sarah Jenkins',
         email: 'sarah.jenkins@example.com',
         homeCountry: 'United States',
         isVerified: true,
+        authProvider: 'firebase-demo',
         joinedDate: 'Aug 2026'
       });
-    }, 300);
+    }
   };
 
   return (
@@ -217,7 +189,7 @@ export default function AuthScreen({ onAuthSuccess }) {
         <div className="flex items-center gap-2">
           <span className="px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-extrabold text-violet-200 flex items-center gap-1.5">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Supabase Cloud Auth</span>
+            <span>Google Firebase Auth</span>
           </span>
         </div>
       </header>
@@ -314,7 +286,7 @@ export default function AuthScreen({ onAuthSuccess }) {
                     <span className="font-extrabold text-sm text-slate-900">Sakhi Cloud Access</span>
                   </div>
                   <span className="text-[10px] font-black uppercase tracking-wider text-emerald-800 bg-emerald-100 px-2.5 py-0.5 rounded-full">
-                    Live Supabase Auth
+                    Firebase + Firestore
                   </span>
                 </div>
 
@@ -403,7 +375,7 @@ export default function AuthScreen({ onAuthSuccess }) {
                     {isSubmitting ? (
                       <>
                         <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>Signing In via Supabase...</span>
+                        <span>Signing In via Firebase...</span>
                       </>
                     ) : (
                       <>
@@ -493,7 +465,7 @@ export default function AuthScreen({ onAuthSuccess }) {
                     {isSubmitting ? (
                       <>
                         <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>Sending Supabase Confirmation...</span>
+                        <span>Creating Firebase Account...</span>
                       </>
                     ) : (
                       <>

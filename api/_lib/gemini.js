@@ -159,6 +159,25 @@ export async function readJsonBody(req) {
   });
 }
 
+const ALLOWED_ORIGINS = new Set([
+  'https://sakhi-solo-travel-2026.web.app',
+  'https://sakhi-solo-travel-2026.firebaseapp.com',
+  'https://sakhiapp-xfbg.vercel.app',
+  'http://localhost:5173',
+  'http://localhost:3000',
+  'http://localhost:5000'
+]);
+
+export function applyCorsHeaders(req, res) {
+  const origin = req.headers?.origin || '';
+  if (origin && ALLOWED_ORIGINS.has(origin)) {
+    res.setHeader?.('Access-Control-Allow-Origin', origin);
+    res.setHeader?.('Vary', 'Origin');
+  }
+  res.setHeader?.('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader?.('Access-Control-Allow-Headers', 'Content-Type');
+}
+
 export function sendJson(res, status, payload) {
   res.setHeader?.('Content-Type', 'application/json');
   if (typeof res.status === 'function' && typeof res.json === 'function') {

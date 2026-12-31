@@ -22,7 +22,12 @@ import { fetchLiveWeather, fetchLiveExchangeRate, fetchLiveStays } from './servi
 import { generateLLMCompanionResponse } from './services/llmService';
 import { ChatService } from './services/ChatService';
 import { TripService, ProfileService, TravelPackService, syncUserToDatabase, getUserStorageKey } from './services/appServices';
-import { supabase } from './db/supabaseClient';
+import {
+  firebaseAuth,
+  firebaseDbService,
+  onAuthStateChanged,
+  firebaseSignOut
+} from './db/firebaseClient';
 import { generate5DayDraftItinerary, generateDynamicItinerary } from './services/itineraryGeneratorService';
 import { Sparkles, Coins, PhoneCall, ShieldCheck, Send, MessageCircle, CloudSun, Heart, Bell, Mail, Calendar, CheckCircle2, X, Compass, Hotel, Plane, Clock, ChevronDown, ChevronRight, ArrowRight, Star, ExternalLink, Sliders, User, MapPin, Zap, Lock, Shield, ArrowUpRight, Plus } from 'lucide-react';
 
@@ -415,27 +420,28 @@ export default function App() {
     }
   }, [authUser]);
 
-  // Synchronize Live Supabase Cloud Auth State (Email Confirmation, Session Restoral, Magic Links)
+  // Synchronize Live Google Firebase Auth State & Cloud Firestore Persistence
   useEffect(() => {
-    // 1. Listen to real-time Supabase Auth state changes
-    const { data: authListener } = supabase.auth.onAuthStateChange(async (event, session) => {
-      console.log('[Supabase Auth Event]:', event, session?.user?.email);
-      if (session?.user) {
+    const unsubscribe = onAuthStateChanged(firebaseAuth, async (fbUser) => {
+      if (fbUser && !fbUser.isAnonymous) {
+        const remoteProfile = await firebaseDbService.getUserProfile(fbUser.uid).catch(() => null);
         const userObj = {
-          id: session.user.id,
-          name: session.user.user_metadata?.full_name || (session.user.email ? session.user.email.split('@')[0] : 'Traveller'),
-          email: session.user.email,
-          homeCountry: session.user.user_metadata?.home_country || 'United States',
-          isVerified: !!session.user.confirmed_at,
-          joinedDate: new Date(session.user.created_at || Date.now()).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
+          id: fbUser.uid,
+          name: remoteProfile?.name || fbUser.displayName || (fbUser.email ? fbUser.email.split('@')[0] : 'Traveller'),
+          email: fbUser.email,
+          homeCountry: remoteProfile?.homeCountry || 'United States',
+          isVerified: Boolean(fbUser.emailVerified),
+          authProvider: 'firebase',
+          joinedDate: new Date(fbUser.metadata?.creationTime || Date.now()).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
         };
         setAuthUser(userObj);
         try {
           localStorage.setItem('sakhi_auth_user', JSON.stringify(userObj));
-        } catch (e) {}
+        } catch {}
 
-        const loadedProfile = loadInitialProfile(userObj);
-        const loadedTrips = loadInitialPlannedTrips(userObj);
+        const loadedProfile = remoteProfile ? createTraveller({ ...loadInitialProfile(userObj), ...remoteProfile }) : loadInitialProfile(userObj);
+        const remoteTrips = await firebaseDbService.getTrips(fbUser.uid).catch(() => []);
+        const loadedTrips = remoteTrips.length > 0 ? remoteTrips : loadInitialPlannedTrips(userObj);
         const loadedConfig = loadInitialTripConfig(userObj, loadedTrips);
         const loadedHistory = loadInitialTripHistory(userObj);
 
@@ -444,62 +450,14 @@ export default function App() {
         setTripConfig(loadedConfig);
         setTripHistory(loadedHistory);
 
-        // Rehydrate chat messages for signed-in user (Issue #5)
         const userChatMsgs = ChatService.getConversationMessages(userObj.id, loadedConfig?.destId || null);
         setDesktopChatMessages(userChatMsgs);
-
         await syncUserToDatabase(userObj, loadedProfile);
-
-        // Clean up URL hash / token params from email confirmation link
-        if (typeof window !== 'undefined' && (window.location.hash || window.location.search)) {
-          window.history.replaceState(null, '', window.location.pathname);
-        }
-      } else if (event === 'SIGNED_OUT') {
-        setAuthUser(null);
-        try {
-          localStorage.removeItem('sakhi_auth_user');
-          localStorage.removeItem('aura_auth_user');
-        } catch (e) {}
-        setProfile(createTraveller({ id: 'guest', name: '', email: '', passportNumber: '', licenseNumber: '', emergencyContactPerson: '' }));
-        setPlannedTrips([]);
-        setTripHistory([]);
-        setTripConfig(null);
-        setDesktopChatMessages(ChatService.getConversationMessages('guest', null));
-      }
-    });
-
-    // 2. Check for existing active session on initial load
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session?.user) {
-        const userObj = {
-          id: session.user.id,
-          name: session.user.user_metadata?.full_name || (session.user.email ? session.user.email.split('@')[0] : 'Traveller'),
-          email: session.user.email,
-          homeCountry: session.user.user_metadata?.home_country || 'United States',
-          isVerified: !!session.user.confirmed_at,
-          joinedDate: new Date(session.user.created_at || Date.now()).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
-        };
-        setAuthUser(userObj);
-        try {
-          localStorage.setItem('aura_auth_user', JSON.stringify(userObj));
-        } catch (e) {}
-
-        const loadedProfile = loadInitialProfile(userObj);
-        const loadedTrips = loadInitialPlannedTrips(userObj);
-        const loadedConfig = loadInitialTripConfig(userObj, loadedTrips);
-        const loadedHistory = loadInitialTripHistory(userObj);
-
-        setProfile(loadedProfile);
-        setPlannedTrips(loadedTrips);
-        setTripConfig(loadedConfig);
-        setTripHistory(loadedHistory);
       }
     });
 
     return () => {
-      if (authListener?.subscription) {
-        authListener.subscription.unsubscribe();
-      }
+      if (typeof unsubscribe === 'function') unsubscribe();
     };
   }, []);
 
@@ -561,7 +519,15 @@ export default function App() {
       if (existsIndex >= 0) {
         const copy = [...prev];
         copy[existsIndex] = updatedTripObj;
+        const fbUid = firebaseAuth.currentUser?.uid;
+        if (fbUid) {
+          firebaseDbService.saveTrip(fbUid, updatedTripObj).catch(() => {});
+        }
         return copy;
+      }
+      const fbUid = firebaseAuth.currentUser?.uid;
+      if (fbUid) {
+        firebaseDbService.saveTrip(fbUid, updatedTripObj).catch(() => {});
       }
       return [updatedTripObj, ...prev];
     });
@@ -609,6 +575,10 @@ export default function App() {
         localStorage.setItem(`sakhi_profile_${userKey}`, JSON.stringify(updated));
       } catch (e) {}
       await syncUserToDatabase(authUser, updated);
+      const fbUid = firebaseAuth.currentUser?.uid;
+      if (fbUid) {
+        firebaseDbService.saveUserProfile(fbUid, updated).catch(() => {});
+      }
     }
   };
 
@@ -637,9 +607,9 @@ export default function App() {
 
   const handleSignOut = async () => {
     try {
-      await supabase.auth.signOut();
+      await firebaseSignOut(firebaseAuth);
     } catch (e) {
-      console.warn('Supabase signout notice:', e);
+      console.warn('Firebase signout notice:', e);
     }
     setAuthUser(null);
     try {

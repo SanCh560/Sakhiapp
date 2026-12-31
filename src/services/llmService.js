@@ -15,6 +15,7 @@ import { TravellerMemoryService } from './TravellerMemoryService.js';
 
 const env = (typeof import.meta !== 'undefined' && import.meta.env) ? import.meta.env : (typeof process !== 'undefined' ? process.env : {});
 const RAW_GEMINI_API_KEY = env?.VITE_GEMINI_API_KEY || '';
+const API_BASE_URL = (env?.VITE_API_BASE_URL || (typeof window !== 'undefined' && (window.location.hostname.endsWith('.web.app') || window.location.hostname.endsWith('.firebaseapp.com')) ? 'https://sakhiapp-xfbg.vercel.app' : '')).replace(/\/$/, '');
 
 export const GEMINI_MODELS = [
   'gemini-3.5-flash-lite',
@@ -97,7 +98,7 @@ export async function generateLLMCompanionResponse({
   // 1. Prefer secure server-side Vercel/Node proxy (/api/chat)
   if (isBrowserOnline()) {
     try {
-      const proxyRes = await fetch('/api/chat', {
+      const proxyRes = await fetch(`${API_BASE_URL}/api/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -222,7 +223,7 @@ export async function generateRealHotelsWithAI({
   // 1. Prefer secure server-side Vercel/Node proxy (/api/hotels)
   if (isBrowserOnline()) {
     try {
-      const proxyRes = await fetch('/api/hotels', {
+      const proxyRes = await fetch(`${API_BASE_URL}/api/hotels`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

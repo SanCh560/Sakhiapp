@@ -3,12 +3,11 @@
  * Real-world hotel & hostel discovery via Gemini 3.5 Flash Lite JSON mode.
  */
 
-import { callGeminiGenerate, readJsonBody, sendJson, GEMINI_HOTEL_MODELS } from './_lib/gemini.js';
+import { callGeminiGenerate, readJsonBody, applyCorsHeaders, sendJson, GEMINI_HOTEL_MODELS } from './_lib/gemini.js';
 
 export default async function handler(req, res) {
+  applyCorsHeaders(req, res);
   if (req.method === 'OPTIONS') {
-    res.setHeader?.('Access-Control-Allow-Methods', 'POST, OPTIONS');
-    res.setHeader?.('Access-Control-Allow-Headers', 'Content-Type');
     return sendJson(res, 200, { ok: true });
   }
 

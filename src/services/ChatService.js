@@ -112,6 +112,18 @@ export const ChatService = {
         });
         localStorage.setItem(storageKey, JSON.stringify(existing));
       }
+
+      // 3. Mirror asynchronously to Cloud Firestore in browser when authenticated
+      if (typeof window !== 'undefined') {
+        import('../db/firebaseClient.js')
+          .then(({ firebaseAuth, firebaseDbService }) => {
+            const fbUid = firebaseAuth?.currentUser?.uid;
+            if (fbUid) {
+              firebaseDbService.saveChatMessage(fbUid, destKey, msgRecord).catch(() => {});
+            }
+          })
+          .catch(() => {});
+      }
     } catch (e) {
       console.warn('[ChatService] Error saving message:', e);
     }

@@ -3,12 +3,11 @@
  * Secure server-side Sakhi AI Companion powered by Gemini 3.5 Flash Lite.
  */
 
-import { callGeminiGenerate, sanitizeLLMOutput, readJsonBody, sendJson, GEMINI_CHAT_MODELS } from './_lib/gemini.js';
+import { callGeminiGenerate, sanitizeLLMOutput, readJsonBody, applyCorsHeaders, sendJson, GEMINI_CHAT_MODELS } from './_lib/gemini.js';
 
 export default async function handler(req, res) {
+  applyCorsHeaders(req, res);
   if (req.method === 'OPTIONS') {
-    res.setHeader?.('Access-Control-Allow-Methods', 'POST, OPTIONS');
-    res.setHeader?.('Access-Control-Allow-Headers', 'Content-Type');
     return sendJson(res, 200, { ok: true });
   }
 
