@@ -13,7 +13,7 @@ export function triggerBookedTripNotifications({
   onNotify
 }) {
   const cityName = destinationData?.cityName || 'Prague';
-  const userEmail = authUser?.email || profile?.email || 'sarah.jenkins@example.com';
+  const userEmail = authUser?.email || profile?.email || '';
   const stayName = tripConfig?.bookedStayName || `${cityName} Hotel`;
   const startDate = tripConfig?.startDate || '2026-08-10';
   const endDate = tripConfig?.endDate || '2026-08-15';

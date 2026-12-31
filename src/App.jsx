@@ -31,101 +31,6 @@ import {
 import { generate5DayDraftItinerary, generateDynamicItinerary } from './services/itineraryGeneratorService';
 import { Sparkles, Coins, PhoneCall, ShieldCheck, Send, MessageCircle, CloudSun, Heart, Bell, Mail, Calendar, CheckCircle2, X, Compass, Hotel, Plane, Clock, ChevronDown, ChevronRight, ArrowRight, Star, ExternalLink, Sliders, User, MapPin, Zap, Lock, Shield, ArrowUpRight, Plus } from 'lucide-react';
 
-// Check if current user is the dedicated Sarah Jenkins demo account
-function isDemoUser(user) {
-  if (!user) return false;
-  return user.id === 'usr-demo-sarah' || user.email === 'sarah.jenkins@example.com';
-}
-
-// Pre-seeded Demo Data for Sarah Jenkins
-const DEMO_SARAH_PROFILE = {
-  id: 'usr-demo-sarah',
-  name: 'Sarah Jenkins',
-  email: 'sarah.jenkins@example.com',
-  homeCountry: 'United States',
-  avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80',
-  isVerified: true,
-  passportNumber: 'US-98421048',
-  passportExpiry: '2030-05-15',
-  emergencyContactPerson: 'Emma Jenkins (Sister) - +1 555 0192',
-  emergencyContactPhone: '+1 555 0192',
-  licenseNumber: 'DL-44810294-CA',
-  licenseExpiry: '2028-11-20',
-  pushNotifications: true,
-  emailAlerts: true,
-  calendarSynced: true,
-  experienceLevel: 'First-Time Solo Female Traveller',
-  budgetTier: 'Balanced ($$)',
-  accPreference: 'Hostel / Female Pods',
-  transportPref: 'Public Transit & Metro',
-  adventureVibe: 'Calm, Quiet & Traditional',
-  aiAdaptiveLearning: true,
-  joinedDate: 'Aug 2026'
-};
-
-const DEMO_SARAH_PLANNED_TRIPS = [
-  {
-    id: 'trip-japan-1',
-    destId: 'tokyo-global',
-    destName: 'Tokyo, Japan',
-    startDate: '2026-10-10',
-    endDate: '2026-10-15',
-    durationDays: 5,
-    tripStatus: 'needs-planning',
-    bookedStayName: '',
-    flightNumber: '',
-    flightConfirmed: false,
-    stayConfirmed: false
-  },
-  {
-    id: 'trip-italy-2',
-    destId: 'florence-global',
-    destName: 'Florence, Italy',
-    startDate: '2026-10-17',
-    endDate: '2026-10-22',
-    durationDays: 5,
-    tripStatus: 'needs-planning',
-    bookedStayName: '',
-    flightNumber: '',
-    flightConfirmed: false,
-    stayConfirmed: false
-  }
-];
-
-const DEMO_SARAH_TRIP_CONFIG = {
-  destId: 'tokyo-global',
-  tripStatus: 'needs-planning',
-  startDate: '2026-10-10',
-  endDate: '2026-10-15',
-  durationDays: 5,
-  flightNumber: '',
-  arrivalTime: '',
-  airline: '',
-  flightConfirmed: false,
-  bookedStayName: '',
-  stayAddress: '',
-  stayConfirmed: false
-};
-
-const DEMO_SARAH_TRIP_HISTORY = [
-  {
-    id: 'hist-1',
-    cityName: 'Prague',
-    country: 'Czech Republic',
-    visitedPlaces: ['Charles Bridge', 'Old Town Square', 'Café Imperial', 'Clementinum Library'],
-    year: '2026',
-    isAutoSynced: true
-  },
-  {
-    id: 'hist-2',
-    cityName: 'Reykjavik',
-    country: 'Iceland',
-    visitedPlaces: ['Sky Lagoon', 'Harpa Concert Hall', 'Hallgrímskirkja Church'],
-    year: '2025',
-    isAutoSynced: false
-  }
-];
-
 // Helper to load user profile:
 function loadInitialProfile(user) {
   if (!user) {
@@ -146,10 +51,6 @@ function loadInitialProfile(user) {
     const saved = localStorage.getItem(key) || localStorage.getItem(legacyKey);
     if (saved) return createTraveller(JSON.parse(saved));
   } catch (e) {}
-
-  if (isDemoUser(user)) {
-    return createTraveller(DEMO_SARAH_PROFILE);
-  }
 
   // Brand new clean profile for real registered user
   return createTraveller({
@@ -182,19 +83,12 @@ function loadInitialPlannedTrips(user) {
     if (saved) return JSON.parse(saved);
   } catch (e) {}
 
-  if (isDemoUser(user)) {
-    return DEMO_SARAH_PLANNED_TRIPS;
-  }
-
   return []; // Clean empty trips for real users!
 }
 
 // Helper to load trip config:
 function loadInitialTripConfig(user, tripsList) {
   if (!user) return null;
-  if (isDemoUser(user)) {
-    return createTrip(DEMO_SARAH_TRIP_CONFIG);
-  }
 
   // Pure clean state for real users:
   // A real user CAN ONLY have a tripConfig if they have at least one trip in plannedTrips!
@@ -238,10 +132,6 @@ function loadInitialTripHistory(user) {
     if (saved) return JSON.parse(saved);
   } catch (e) {}
 
-  if (isDemoUser(user)) {
-    return DEMO_SARAH_TRIP_HISTORY;
-  }
-
   return []; // Clean empty past trips for real users!
 }
 
@@ -252,11 +142,18 @@ export default function App() {
   // Live Dispatched Notifications Log State
   const [notificationFeed, setNotificationFeed] = useState([]);
 
-  // Registered Auth User Session State
+  // Registered Auth User Session State (purges any legacy demo session)
   const [authUser, setAuthUser] = useState(() => {
     try {
       const saved = localStorage.getItem('sakhi_auth_user') || localStorage.getItem('aura_auth_user');
-      return saved ? JSON.parse(saved) : null;
+      if (!saved) return null;
+      const parsed = JSON.parse(saved);
+      if (parsed?.id === 'usr-demo-sarah' || parsed?.email === 'sarah.jenkins@example.com') {
+        localStorage.removeItem('sakhi_auth_user');
+        localStorage.removeItem('aura_auth_user');
+        return null;
+      }
+      return parsed;
     } catch {
       return null;
     }
@@ -372,7 +269,7 @@ export default function App() {
 
   // Clean State Guard: Ensure real users with 0 planned trips NEVER retain any active trip config!
   useEffect(() => {
-    if (authUser && !isDemoUser(authUser)) {
+    if (authUser) {
       if (plannedTrips.length === 0 && tripConfig !== null) {
         console.log('[Clean State Guard] Real user has 0 planned trips. Purging stale tripConfig.');
         setTripConfig(null);

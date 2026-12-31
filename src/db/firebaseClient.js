@@ -11,7 +11,6 @@ import {
   getAuth,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
-  signInAnonymously,
   signOut as firebaseSignOut,
   onAuthStateChanged,
   updateProfile,
@@ -55,7 +54,6 @@ export const firestoreDb = FIREBASE_DATABASE_ID === '(default)'
 export {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
-  signInAnonymously,
   firebaseSignOut,
   onAuthStateChanged,
   updateProfile,

@@ -9,7 +9,6 @@ import {
   firebaseDbService,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
-  signInAnonymously,
   updateProfile,
   sendEmailVerification
 } from '../db/firebaseClient';
@@ -24,7 +23,6 @@ export default function AuthScreen({ onAuthSuccess }) {
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isDemoSubmitting, setIsDemoSubmitting] = useState(false);
   const [isResending, setIsResending] = useState(false);
 
   const popularCountries = [
@@ -141,26 +139,6 @@ export default function AuthScreen({ onAuthSuccess }) {
       setErrorMessage(err.message || 'Could not resend email.');
     } finally {
       setIsResending(false);
-    }
-  };
-
-  // 5. DEMO SIGN-IN (Real Firebase Anonymous session with instant local fallback)
-  const handleDemoSignIn = async () => {
-    setIsDemoSubmitting(true);
-    try {
-      await signInAnonymously(firebaseAuth).catch(() => {});
-    } finally {
-      setIsDemoSubmitting(false);
-      onAuthSuccess({
-        id: 'usr-demo-sarah',
-        firebaseUid: firebaseAuth.currentUser?.uid || null,
-        name: 'Sarah Jenkins',
-        email: 'sarah.jenkins@example.com',
-        homeCountry: 'United States',
-        isVerified: true,
-        authProvider: 'firebase-demo',
-        joinedDate: 'Aug 2026'
-      });
     }
   };
 
@@ -551,36 +529,6 @@ export default function AuthScreen({ onAuthSuccess }) {
                   </div>
                 </div>
               )}
-
-              {/* Quick Demo Sign-In Separator */}
-              <div className="relative py-2">
-                <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-slate-200"></div>
-                </div>
-                <div className="relative flex justify-center text-xs uppercase">
-                  <span className="bg-white px-2 text-slate-400 font-extrabold text-[10px] tracking-wider">or test immediately</span>
-                </div>
-              </div>
-
-              {/* 1-Click Demo Sign-In Button */}
-              <button
-                type="button"
-                disabled={isDemoSubmitting}
-                onClick={handleDemoSignIn}
-                className="w-full py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-extrabold text-xs transition-colors border border-slate-200/80 flex items-center justify-center gap-2 cursor-pointer shadow-2xs disabled:opacity-60"
-              >
-                {isDemoSubmitting ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin text-violet-600" />
-                    <span>Opening Demo Workspace...</span>
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="w-4 h-4 text-violet-600" />
-                    <span>Continue as Demo User (Sarah Jenkins)</span>
-                  </>
-                )}
-              </button>
 
             </div>
           </div>

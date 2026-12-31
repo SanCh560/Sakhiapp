@@ -190,19 +190,7 @@ export const ProfileService = {
 
     const users = db.getTable('users');
     const matched = users.find(u => u.id === userId || (u.email && userId && u.email.toLowerCase() === userId.toLowerCase()));
-    if (matched) return matched;
-
-    if (userId === 'usr-demo-sarah' || userId === 'usr-default-1' || userId === 'sarah.jenkins@example.com') {
-      return {
-        id: 'usr-demo-sarah',
-        fullName: 'Sarah Jenkins',
-        email: 'sarah.jenkins@example.com',
-        homeCountry: 'United States',
-        isVerified: true
-      };
-    }
-
-    return null;
+    return matched || null;
   },
 
   async updateProfile(userId, profileUpdates) {
