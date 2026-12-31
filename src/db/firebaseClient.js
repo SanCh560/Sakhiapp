@@ -74,7 +74,7 @@ function sanitizeProfilePayload(profile = {}) {
   for (const key of strFields) {
     if (typeof profile[key] === 'string') allowed[key] = profile[key].slice(0, 500);
   }
-  const boolFields = ['isVerified', 'pushNotifications', 'emailAlerts', 'calendarSynced', 'aiAdaptiveLearning'];
+  const boolFields = ['pushNotifications', 'emailAlerts', 'calendarSynced', 'aiAdaptiveLearning'];
   for (const key of boolFields) {
     if (typeof profile[key] === 'boolean') allowed[key] = profile[key];
   }
