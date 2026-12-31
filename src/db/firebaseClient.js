@@ -145,15 +145,18 @@ export const firebaseDbService = {
     if (!uid || !msg?.text || !isFirebaseConfigured) return null;
     const msgId = String(msg.id || `msg-${Date.now()}-${Math.floor(Math.random() * 10000)}`);
     const sender = ['user', 'sakhi', 'aura'].includes(msg.sender) ? msg.sender : 'user';
+    const sequence = Number.isInteger(msg.sequence) ? msg.sequence : Date.now();
     const docData = {
+      id: msgId,
       destinationId: String(destId || 'default').slice(0, 120),
       sender,
       text: String(msg.text).slice(0, 7900),
       time: String(msg.time || 'Just now').slice(0, 50),
-      createdAtMs: Date.now()
+      sequence,
+      createdAt: serverTimestamp()
     };
     await setDoc(doc(firestoreDb, 'users', uid, 'chat_messages', msgId), docData);
-    return { id: msgId, ...docData };
+    return docData;
   },
 
   async getChatMessages(uid, destId = null) {
@@ -161,11 +164,11 @@ export const firebaseDbService = {
     const colRef = collection(firestoreDb, 'users', uid, 'chat_messages');
     const q = destId
       ? query(colRef, where('destinationId', '==', String(destId)), limit(50))
-      : query(colRef, orderBy('createdAtMs', 'asc'), limit(50));
+      : query(colRef, orderBy('sequence', 'asc'), limit(50));
     const snap = await getDocs(q);
     return snap.docs
       .map((d) => ({ id: d.id, ...d.data() }))
-      .sort((a, b) => (a.createdAtMs || 0) - (b.createdAtMs || 0));
+      .sort((a, b) => (a.sequence || 0) - (b.sequence || 0));
   },
 
   async saveMemory(uid, key, value, source = 'User Interaction') {
