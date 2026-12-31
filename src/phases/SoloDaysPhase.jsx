@@ -4,6 +4,7 @@ import MatchScoreBadge from '../components/MatchScoreBadge';
 import { scoreRecommendationList } from '../engine/recommendationEngine';
 import { generateDynamicItinerary } from '../services/itineraryGeneratorService';
 import { fetchMultiDayForecast } from '../services/weatherForecastService';
+import { generateAiItinerary } from '../services/sakhiAiService';
 
 export default function SoloDaysPhase({
   destinationData,
@@ -27,6 +28,8 @@ export default function SoloDaysPhase({
   const [weatherForecast, setWeatherForecast] = useState([]);
   const [activeDayTab, setActiveDayTab] = useState(1);
   const [toastMessage, setToastMessage] = useState(null);
+  const [isGeneratingAiPlan, setIsGeneratingAiPlan] = useState(false);
+  const [aiPlanBadge, setAiPlanBadge] = useState(null);
 
   // Plan Acceptance State: 'suggested' | 'needs-acceptance' | 'accepted'
   const planStatus = tripConfig?.planStatus || (activeStage === 'before-trip' ? 'suggested' : 'needs-acceptance');
@@ -135,6 +138,38 @@ export default function SoloDaysPhase({
     setTimeout(() => setToastMessage(null), 3500);
   };
 
+  const handleGenerateCustomAiItinerary = async () => {
+    if (isGeneratingAiPlan || !destinationData?.cityName) return;
+    setIsGeneratingAiPlan(true);
+    try {
+      const weatherSummary = weatherForecast.length > 0
+        ? weatherForecast.slice(0, durationDays).map((w) => `Day ${w.day}: ${w.condition} ${w.temp}`).join(', ')
+        : 'Seasonal local conditions';
+      const result = await generateAiItinerary({
+        cityName: destinationData.cityName,
+        countryName: destinationData.country || '',
+        durationDays,
+        vibe: `${energyLevel} • ${travellerProfile?.adventureVibe || 'Balanced exploration'}`,
+        budgetTier: travellerProfile?.budgetTier || 'Balanced ($$)',
+        bookedStayName: tripConfig?.stayConfirmed ? tripConfig.bookedStayName : '',
+        interests: travellerProfile?.placesToVisit || travellerProfile?.naturalLanguagePreferences || '',
+        weatherSummary
+      });
+      if (result?.days?.length > 0) {
+        setItineraryDays(result.days);
+        setActiveDayTab(1);
+        setAiPlanBadge(result.model || 'gemini-3.5-flash-lite');
+        setToastMessage(`✨ Generated custom ${result.days.length}-day AI itinerary for ${destinationData.cityName}!`);
+        setTimeout(() => setToastMessage(null), 4500);
+      }
+    } catch {
+      setToastMessage('Could not reach Gemini AI right now — showing curated offline itinerary.');
+      setTimeout(() => setToastMessage(null), 4000);
+    } finally {
+      setIsGeneratingAiPlan(false);
+    }
+  };
+
   const handleRecalibrateWeather = async () => {
     const forecast = await fetchMultiDayForecast({
       lat: destinationData.lat,
@@ -206,7 +241,15 @@ export default function SoloDaysPhase({
             </div>
           </div>
           
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              onClick={handleGenerateCustomAiItinerary}
+              disabled={isGeneratingAiPlan}
+              className="w-full sm:w-auto px-3.5 py-2 rounded-xl text-xs font-black bg-violet-600 hover:bg-violet-700 text-white transition-all cursor-pointer shadow-2xs flex items-center justify-center gap-1.5 disabled:opacity-50"
+            >
+              <Sparkles className={`w-3.5 h-3.5 ${isGeneratingAiPlan ? 'animate-spin' : ''}`} />
+              <span>{isGeneratingAiPlan ? 'Crafting AI Plan...' : (aiPlanBadge ? 'Regenerate AI Plan' : 'AI Custom Itinerary')}</span>
+            </button>
             {planStatus !== 'accepted' ? (
               <button
                 onClick={handleAcceptPlan}

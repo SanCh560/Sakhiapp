@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { Plane, Navigation, ShieldCheck, MapPin, Bus, Car, Train, PhoneCall, Volume2, ArrowRight, CheckCircle2, Hotel, Sparkles, ExternalLink, Compass, Smartphone } from 'lucide-react';
+import { Plane, Navigation, ShieldCheck, MapPin, Bus, Car, Train, PhoneCall, Volume2, ArrowRight, CheckCircle2, Hotel, Sparkles, ExternalLink, Compass, Smartphone, Loader2, Languages } from 'lucide-react';
 import InteractiveMap from '../components/InteractiveMap';
 import MatchScoreBadge from '../components/MatchScoreBadge';
 import { scoreRecommendationList } from '../engine/recommendationEngine';
+import { speakWithAiVoice, translatePhraseWithAi, generateAiSafetyBrief } from '../services/sakhiAiService';
 
 export default function ArrivalModePhase({
   destinationData,
@@ -16,6 +17,12 @@ export default function ArrivalModePhase({
 }) {
   const [selectedTransport, setSelectedTransport] = useState(null);
   const [playingAudioId, setPlayingAudioId] = useState(null);
+  const [phraseInput, setPhraseInput] = useState('');
+  const [isTranslating, setIsTranslating] = useState(false);
+  const [customFlashcards, setCustomFlashcards] = useState([]);
+  const [safetyBrief, setSafetyBrief] = useState(null);
+  const [isLoadingBrief, setIsLoadingBrief] = useState(false);
+  const [briefError, setBriefError] = useState('');
 
   // Dynamic fallback arrival routes tailored to destination
   const cityName = destinationData?.cityName || 'City';
@@ -107,42 +114,65 @@ export default function ArrivalModePhase({
   const googleMapsDrivingUrl = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(airportOrigin)}&destination=${encodeURIComponent(stayDestination)}&travelmode=driving`;
   const googleMapsWalkingUrl = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(airportOrigin)}&destination=${encodeURIComponent(stayDestination)}&travelmode=walking`;
 
-  const handlePlayAudio = (idx, card) => {
+  const handlePlayAudio = async (idx, card) => {
     setPlayingAudioId(idx);
-    try {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-        const textToSpeak = card.translation || card.english;
-        const utterance = new SpeechSynthesisUtterance(textToSpeak);
-        
-        const langCode = destinationData?.language?.toLowerCase();
-        if (langCode?.includes('czech')) utterance.lang = 'cs-CZ';
-        else if (langCode?.includes('french')) utterance.lang = 'fr-FR';
-        else if (langCode?.includes('german')) utterance.lang = 'de-DE';
-        else if (langCode?.includes('spanish')) utterance.lang = 'es-ES';
-        else if (langCode?.includes('italian')) utterance.lang = 'it-IT';
-        else if (langCode?.includes('japanese')) utterance.lang = 'ja-JP';
-        else utterance.lang = 'en-US';
+    const textToSpeak = card.translation || card.english;
+    await speakWithAiVoice({
+      text: textToSpeak,
+      languageHint: destinationData?.language || destinationData?.country || '',
+      isOffline,
+      onEnd: () => setPlayingAudioId(null)
+    });
+  };
 
-        utterance.onend = () => setPlayingAudioId(null);
-        utterance.onerror = () => setPlayingAudioId(null);
-        window.speechSynthesis.speak(utterance);
-      } else {
-        setTimeout(() => setPlayingAudioId(null), 1500);
+  const handleTranslatePhrase = async (e) => {
+    e.preventDefault();
+    if (!phraseInput.trim() || isTranslating) return;
+    setIsTranslating(true);
+    try {
+      const result = await translatePhraseWithAi({
+        phrase: phraseInput.trim(),
+        language: destinationData?.language || 'local language',
+        cityName: destinationData?.cityName || '',
+        countryName: destinationData?.country || ''
+      });
+      if (result?.translation) {
+        setCustomFlashcards((prev) => [{ english: result.english, translation: result.translation, phonetic: result.phonetic || '', isAiGenerated: true }, ...prev]);
+        setPhraseInput('');
       }
-    } catch (e) {
-      console.warn('Speech synthesis error:', e);
-      setTimeout(() => setPlayingAudioId(null), 1500);
+    } catch {
+      // ignore offline
+    } finally {
+      setIsTranslating(false);
     }
   };
 
-  const flashcards = (destinationData?.offlineFlashcards && destinationData.offlineFlashcards.length > 0)
+  const handleLoadSafetyBrief = async () => {
+    if (isLoadingBrief || !destinationData?.cityName) return;
+    setIsLoadingBrief(true);
+    setBriefError('');
+    try {
+      const res = await generateAiSafetyBrief({
+        cityName: destinationData.cityName,
+        countryName: destinationData.country || ''
+      });
+      if (res?.data) setSafetyBrief(res.data);
+    } catch (err) {
+      setBriefError('Could not load live AI briefing right now.');
+      console.warn('[ArrivalMode] safety brief error:', err.message);
+    } finally {
+      setIsLoadingBrief(false);
+    }
+  };
+
+  const baseFlashcards = (destinationData?.offlineFlashcards && destinationData.offlineFlashcards.length > 0)
     ? destinationData.offlineFlashcards
     : [
-        { english: 'Help me, please!', translation: 'Pomoc, prosím!', phonetic: 'Help me please' },
-        { english: 'Where is the police station?', translation: 'Kde je policie?', phonetic: 'Where is police' },
-        { english: 'I am lost.', translation: 'Ztratila jsem se.', phonetic: 'I am lost' }
+        { english: 'Help me, please!', translation: 'Help me, please!', phonetic: 'Ask staffed counter / police' },
+        { english: 'Where is the police station?', translation: 'Where is the police station?', phonetic: 'Ask local transit staff' },
+        { english: 'I need a licensed taxi.', translation: 'I need a licensed taxi.', phonetic: 'Ask official desk' }
       ];
+  const flashcards = [...customFlashcards, ...baseFlashcards];
 
   if (!destinationData) return null;
 
@@ -517,7 +547,69 @@ export default function ArrivalModePhase({
         </div>
 
         <div className="space-y-2.5">
-          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Offline Flashcard Deck</span>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+              Gemini Natural-Voice Flashcard Deck
+            </span>
+            <button
+              type="button"
+              onClick={handleLoadSafetyBrief}
+              disabled={isLoadingBrief || isOffline}
+              className="px-2.5 py-1 rounded-lg bg-violet-600/30 hover:bg-violet-600/50 border border-violet-400/30 text-violet-200 text-[10px] font-extrabold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+            >
+              {isLoadingBrief ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
+              <span>{safetyBrief ? 'Refresh AI Safety Brief' : 'AI Safety & Scam Brief'}</span>
+            </button>
+          </div>
+
+          {briefError && (
+            <div className="text-[11px] text-amber-300">{briefError}</div>
+          )}
+
+          {safetyBrief && (
+            <div className="p-3.5 rounded-2xl bg-violet-950/60 border border-violet-500/30 space-y-2 text-xs">
+              <div className="font-black text-violet-200 flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                <span>{safetyBrief.headline}</span>
+              </div>
+              <p className="text-[11px] text-slate-200"><strong className="text-violet-300">Arrival:</strong> {safetyBrief.safestArrivalTip}</p>
+              <p className="text-[11px] text-slate-200"><strong className="text-violet-300">Evening:</strong> {safetyBrief.eveningGuidance}</p>
+              {Array.isArray(safetyBrief.scamAlerts) && safetyBrief.scamAlerts.length > 0 && (
+                <div className="text-[11px] text-amber-200">
+                  <strong>Watch out for:</strong> {safetyBrief.scamAlerts.join(' • ')}
+                </div>
+              )}
+              {safetyBrief.etiquetteTip && (
+                <div className="text-[11px] text-emerald-200">
+                  <strong>Tip:</strong> {safetyBrief.etiquetteTip}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Live AI Phrase Translator */}
+          <form onSubmit={handleTranslatePhrase} className="flex gap-2">
+            <div className="relative flex-1">
+              <Languages className="w-3.5 h-3.5 text-violet-300 absolute left-3 top-2.5" />
+              <input
+                type="text"
+                value={phraseInput}
+                onChange={(e) => setPhraseInput(e.target.value)}
+                disabled={isOffline}
+                placeholder={`Translate any phrase to ${destinationData?.language || 'local language'}...`}
+                className="w-full pl-8 pr-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-violet-400 disabled:opacity-50"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={isTranslating || isOffline || !phraseInput.trim()}
+              className="px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-extrabold cursor-pointer disabled:opacity-50 flex items-center gap-1 shrink-0"
+            >
+              {isTranslating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+              <span>Translate</span>
+            </button>
+          </form>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {flashcards.map((card, idx) => (
               <div key={idx} className="p-3.5 rounded-2xl bg-slate-800 border border-slate-700/80 space-y-1.5">

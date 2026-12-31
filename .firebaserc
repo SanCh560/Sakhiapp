@@ -1,5 +1,15 @@
 {
   "projects": {
     "default": "sakhi-solo-travel-2026"
+  },
+  "targets": {
+    "sakhi-solo-travel-2026": {
+      "hosting": {
+        "primary": [
+          "sakhi-ai",
+          "sakhi-solo-travel-2026"
+        ]
+      }
+    }
   }
 }

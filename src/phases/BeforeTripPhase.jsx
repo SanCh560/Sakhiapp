@@ -16,6 +16,7 @@ import { activeTripCache } from '../services/activeTripCache';
 import { createAccommodation } from '../models/entities';
 import { getRecommendedFlights } from '../services/flightService';
 import { calculateBudgetEstimation, formatPrice } from '../services/budgetCalculatorService';
+import { generateAiPackingList } from '../services/sakhiAiService';
 
 export default function BeforeTripPhase({
   destinationData,
@@ -88,6 +89,47 @@ export default function BeforeTripPhase({
   }, [packingStorageKey]);
 
   const [newItemText, setNewItemText] = useState('');
+  const [isGeneratingPack, setIsGeneratingPack] = useState(false);
+
+  const handleGenerateAiPacking = async () => {
+    if (isGeneratingPack || !destinationData?.cityName) return;
+    setIsGeneratingPack(true);
+    try {
+      const weatherText = destinationData?.currentWeather
+        ? `${destinationData.currentWeather.temp}, ${destinationData.currentWeather.condition}`
+        : 'Seasonal local weather';
+      const res = await generateAiPackingList({
+        cityName: destinationData.cityName,
+        countryName: destinationData.country || '',
+        durationDays: tripConfig?.durationDays || 5,
+        weatherSummary: weatherText
+      });
+      if (res?.items?.length > 0) {
+        const existingLower = new Set(packingChecklist.map((i) => i.item.toLowerCase()));
+        const additions = res.items
+          .filter((entry) => entry?.item && !existingLower.has(entry.item.toLowerCase()))
+          .map((entry, idx) => ({
+            id: Date.now() + idx,
+            item: entry.item,
+            category: entry.category || 'AI Tip',
+            checked: false
+          }));
+        if (additions.length > 0) {
+          setPackingChecklist((prev) => [...prev, ...additions]);
+          setBookingToast(`✨ Added ${additions.length} smart AI packing items tailored for ${destinationData.cityName}!`);
+          setTimeout(() => setBookingToast(null), 4000);
+        } else {
+          setBookingToast(`✓ Your ${destinationData.cityName} checklist already covers the AI essentials!`);
+          setTimeout(() => setBookingToast(null), 3500);
+        }
+      }
+    } catch {
+      setBookingToast('Could not reach AI Smart Pack right now — try again when online.');
+      setTimeout(() => setBookingToast(null), 3500);
+    } finally {
+      setIsGeneratingPack(false);
+    }
+  };
 
   // Offline Travel Pack Download State
   const [isPackDownloaded, setIsPackDownloaded] = useState(() => {
@@ -1468,16 +1510,27 @@ export default function BeforeTripPhase({
             </h3>
             <p className="text-xs text-slate-500 font-medium mt-0.5">Essential items curated for solo female travel safety</p>
           </div>
-          <span className="text-xs font-black text-violet-950 px-2.5 py-1 rounded-xl bg-violet-50 border border-violet-200">
-            {Math.round((checkedCount / packingChecklist.length) * 100)}% Ready
-          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleGenerateAiPacking}
+              disabled={isGeneratingPack}
+              className="px-2.5 py-1 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-extrabold flex items-center gap-1 cursor-pointer disabled:opacity-50 transition-colors"
+            >
+              {isGeneratingPack ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
+              <span>{isGeneratingPack ? 'Generating...' : 'AI Smart Pack'}</span>
+            </button>
+            <span className="text-xs font-black text-violet-950 px-2.5 py-1 rounded-xl bg-violet-50 border border-violet-200">
+              {packingChecklist.length > 0 ? Math.round((checkedCount / packingChecklist.length) * 100) : 0}% Ready
+            </span>
+          </div>
         </div>
 
         {/* Progress Bar */}
         <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
           <div
             className="bg-violet-600 h-full transition-all duration-300"
-            style={{ width: `${(checkedCount / packingChecklist.length) * 100}%` }}
+            style={{ width: `${packingChecklist.length > 0 ? (checkedCount / packingChecklist.length) * 100 : 0}%` }}
           ></div>
         </div>
 

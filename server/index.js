@@ -19,6 +19,8 @@ import chatHandler from '../api/chat.js';
 import hotelsHandler from '../api/hotels.js';
 import healthHandler from '../api/health.js';
 import keepAliveHandler from '../api/keep-alive.js';
+import ttsHandler from '../api/tts.js';
+import tripAiHandler from '../api/trip-ai.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.resolve(__dirname, '..', 'dist');
@@ -41,7 +43,9 @@ const API_ROUTES = {
   '/api/chat': chatHandler,
   '/api/hotels': hotelsHandler,
   '/api/health': healthHandler,
-  '/api/keep-alive': keepAliveHandler
+  '/api/keep-alive': keepAliveHandler,
+  '/api/tts': ttsHandler,
+  '/api/trip-ai': tripAiHandler
 };
 
 function enhanceRes(res) {

@@ -159,7 +159,15 @@ export async function readJsonBody(req) {
   });
 }
 
+export const GEMINI_TTS_MODELS = [
+  'gemini-3.8-flash-lite-tts',
+  'gemini-3.8-flash-tts',
+  'gemini-2.5-flash-preview-tts'
+];
+
 const ALLOWED_ORIGINS = new Set([
+  'https://sakhi-ai.web.app',
+  'https://sakhi-ai.firebaseapp.com',
   'https://sakhi-solo-travel-2026.web.app',
   'https://sakhi-solo-travel-2026.firebaseapp.com',
   'https://sakhiapp-xfbg.vercel.app',

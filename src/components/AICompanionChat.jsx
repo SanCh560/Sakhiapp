@@ -1,10 +1,12 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { X, Send, Sparkles, Bot, ShieldCheck, MapPin, Volume2, HelpCircle, ArrowRight, MessageCircle } from 'lucide-react';
+import { X, Send, Sparkles, Bot, ShieldCheck, MapPin, Volume2, HelpCircle, ArrowRight, MessageCircle, Trash2 } from 'lucide-react';
 import { ChatService } from '../services/ChatService';
+import { speakWithAiVoice } from '../services/sakhiAiService';
 
 export default function AICompanionChat({ isOpen, onClose, currentStage, isOffline, destinationData, tripConfig, travellerProfile }) {
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [speakingIdx, setSpeakingIdx] = useState(null);
   const firstName = travellerProfile?.name ? travellerProfile.name.split(' ')[0] : 'there';
   const userId = travellerProfile?.id || 'guest';
   const destId = destinationData?.id || tripConfig?.destId || null;
@@ -102,12 +104,24 @@ export default function AICompanionChat({ isOpen, onClose, currentStage, isOffli
               </span>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            className="p-2 rounded-full text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              onClick={() => {
+                ChatService.clearConversation(userId, destId);
+                setMessages(ChatService.getConversationMessages(userId, destId));
+              }}
+              title="Clear conversation"
+              className="p-2 rounded-full text-slate-400 hover:text-rose-300 hover:bg-slate-800 transition-colors cursor-pointer"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+            <button
+              onClick={onClose}
+              className="p-2 rounded-full text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         {/* QUICK SUGGESTION CHIPS */}
@@ -147,6 +161,24 @@ export default function AICompanionChat({ isOpen, onClose, currentStage, isOffli
                 }`}
               >
                 {msg.text}
+                {(msg.sender === 'sakhi' || msg.sender === 'aura') && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSpeakingIdx(idx);
+                      speakWithAiVoice({
+                        text: msg.text,
+                        languageHint: 'English',
+                        isOffline,
+                        onEnd: () => setSpeakingIdx(null)
+                      });
+                    }}
+                    className="mt-2 inline-flex items-center gap-1 text-[10px] font-bold text-violet-700 hover:text-violet-900 bg-violet-50 hover:bg-violet-100 px-2 py-0.5 rounded-lg cursor-pointer transition-colors"
+                  >
+                    <Volume2 className={`w-3 h-3 ${speakingIdx === idx ? 'animate-pulse' : ''}`} />
+                    <span>{speakingIdx === idx ? 'Speaking...' : 'Listen'}</span>
+                  </button>
+                )}
               </div>
             </div>
           ))}
@@ -165,7 +197,7 @@ export default function AICompanionChat({ isOpen, onClose, currentStage, isOffli
         <form onSubmit={handleSend} className="p-3 bg-white border-t border-slate-200 flex items-center gap-2">
           <input
             type="text"
-            placeholder={`Ask Sakhi about ${destinationData?.cityName || 'Prague'} safety, routes, or cafes...`}
+            placeholder={`Ask Sakhi about ${destinationData?.cityName || 'your destination'} safety, routes, or cafes...`}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             className="flex-1 px-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-900 focus:outline-none focus:border-violet-500 focus:bg-white"
