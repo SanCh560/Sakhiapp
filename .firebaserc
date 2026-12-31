@@ -5,8 +5,10 @@
   "targets": {
     "sakhi-solo-travel-2026": {
       "hosting": {
-        "primary": [
-          "sakhi-ai",
+        "sakhi-ai": [
+          "sakhi-ai"
+        ],
+        "backup": [
           "sakhi-solo-travel-2026"
         ]
       }
