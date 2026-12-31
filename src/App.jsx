@@ -821,7 +821,7 @@ export default function App() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
             
             {/* COLUMN 1: LEFT NAVIGATION SIDEBAR (Option A Prototype) */}
-            <aside className="hidden xl:block xl:col-span-2 space-y-3 sticky top-20">
+            <aside className="hidden xl:block xl:col-span-2 space-y-3 sticky top-32">
               <div className="bg-white rounded-3xl p-3.5 border border-violet-100/90 shadow-2xs space-y-3">
                 
                 {/* Dashboard Main Active Pill */}
@@ -945,7 +945,7 @@ export default function App() {
                       <span>SOS Emergency</span>
                     </span>
                     <span className="text-[10px] bg-rose-600 text-white px-2 py-0.5 rounded-md font-black">
-                      112
+                      {destinationData?.emergencyContacts?.[0]?.number || '112'}
                     </span>
                   </button>
                 </div>
@@ -1129,7 +1129,7 @@ export default function App() {
                                 {tripConfig?.bookedStayName && idx === 0 ? tripConfig.bookedStayName : stay.name}
                               </h4>
                               <span className="text-[10px] text-emerald-700 font-extrabold block">
-                                Safety: {stay.rating ? `${stay.rating}/10 ★★★★` : '9.6/10 ★★★★'}
+                                {stay.rating ? `Rating: ★ ${stay.rating}/5` : 'Safety: 9.6/10'}
                               </span>
                               <span className="text-[9px] text-slate-500 font-medium block truncate">
                                 {stay.safetyFeatures?.[0] || 'Female staff, solo safe'}
@@ -1138,12 +1138,12 @@ export default function App() {
                             <button
                               onClick={() => setActiveStage('before-trip')}
                               className={`px-2.5 py-1 rounded-xl text-[10px] font-black cursor-pointer shadow-2xs shrink-0 ${
-                                tripConfig?.bookedStayName && idx === 0
+                                tripConfig?.stayConfirmed && tripConfig?.bookedStayName && idx === 0
                                   ? 'bg-violet-600 text-white'
                                   : 'bg-violet-100 hover:bg-violet-200 text-violet-900'
                               }`}
                             >
-                              {tripConfig?.bookedStayName && idx === 0 ? 'Booked' : 'Action'}
+                              {tripConfig?.stayConfirmed && tripConfig?.bookedStayName && idx === 0 ? 'Confirmed' : 'View Stay'}
                             </button>
                           </div>
                         ))
@@ -1342,7 +1342,7 @@ export default function App() {
             </div>
 
             {/* COLUMN 3: RIGHT DOCKED "SAKHI ✨ AI COMPANION" DRAWER (Option A Signature) */}
-            <aside className="hidden lg:block lg:col-span-4 xl:col-span-3 sticky top-20 space-y-4">
+            <aside className="hidden lg:block lg:col-span-4 xl:col-span-3 sticky top-32 space-y-4">
               
               {/* Option A Docked AI Companion Card */}
               <div className="rounded-3xl border border-violet-200/90 shadow-md bg-white overflow-hidden transition-all">

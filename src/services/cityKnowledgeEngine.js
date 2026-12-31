@@ -367,8 +367,9 @@ const DYNAMIC_CITY_KNOWLEDGE = {
       '7-Eleven Matcha Latte & Onigiri (Rice Balls) for quick safe bites.'
     ],
     flashcards: [
-      { english: 'Help me, please!', translation: 'Tasukete kudasai!', phonetic: 'Tah-soo-keh-teh koo-dah-sigh' },
-      { english: 'Where is the police box?', translation: 'Koban wa doko desu ka?', phonetic: 'Koh-bahn wah doh-koh dess kah?' }
+      { english: 'Help me, please!', translation: '助けてください！ (Tasukete kudasai!)', phonetic: 'Tah-soo-keh-teh koo-dah-sigh' },
+      { english: 'Where is the police box?', translation: '交番はどこですか？ (Koban wa doko desu ka?)', phonetic: 'Koh-bahn wah doh-koh dess kah?' },
+      { english: 'Please take me to the official taxi stand.', translation: '正規のタクシー乗り場へお願いします。', phonetic: 'Seiki no takushii noriba e onegai shimasu' }
     ],
     accommodations: [
       {
@@ -414,7 +415,9 @@ const DYNAMIC_CITY_KNOWLEDGE = {
       }
     ],
     soloSpots: [
-      { name: 'Shinjuku Gyoen National Garden & Tea House', category: 'Tranquility', neighborhood: 'Shinjuku', walkTime: '5 min walk', gmaps: 'Shinjuku Gyoen National Garden', why: 'Serene national gardens with traditional matcha tea lounges and security checkpoints.' }
+      { name: 'Shinjuku Gyoen National Garden & Tea House', category: 'Tranquility', neighborhood: 'Shinjuku', walkTime: '5 min walk', energyRequired: 'Low (Rest)', openingHours: '09:00 AM - 04:30 PM', gmaps: 'Shinjuku Gyoen National Garden', why: 'Serene national gardens with traditional matcha tea lounges and security checkpoints.' },
+      { name: 'Daikanyama T-Site Bookstores & Cafe Walk', category: 'Culture & Cafes', neighborhood: 'Daikanyama', walkTime: '12 min walk', energyRequired: 'Moderate', openingHours: '09:00 AM - 09:00 PM', gmaps: 'Daikanyama T-Site Tokyo', why: 'Architectural bookshop campus with calm reading lounges and solo-friendly coffee counters.' },
+      { name: 'Asakusa Senso-ji to Sumida Riverwalk Trail', category: 'Walking Explorer', neighborhood: 'Asakusa', walkTime: '22 min walk', energyRequired: 'High Energy', openingHours: '06:00 AM - 05:00 PM (Grounds 24h)', gmaps: 'Senso-ji Temple Tokyo', why: 'Vibrant historic pedestrian promenade connecting temple courtyards to scenic riverside boardwalks.' }
     ]
   },
 

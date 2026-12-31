@@ -73,6 +73,18 @@ Each object must match this exact schema:
       throw new Error('Model did not return a non-empty JSON array');
     }
 
+    const HOTEL_IMAGES = [
+      'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80',
+      'https://images.unsplash.com/photo-1582719508461-905c673771fd?auto=format&fit=crop&w=800&q=80',
+      'https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?auto=format&fit=crop&w=800&q=80',
+      'https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?auto=format&fit=crop&w=800&q=80'
+    ];
+    const HOSTEL_IMAGES = [
+      'https://images.unsplash.com/photo-1555854877-bab0e564b8d5?auto=format&fit=crop&w=800&q=80',
+      'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=800&q=80',
+      'https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=800&q=80'
+    ];
+
     const slug = cleanCity.toLowerCase().replace(/[^a-z0-9]/g, '-');
     const hotels = parsed.map((item, idx) => {
       const type = item.type === 'Hostel' ? 'Hostel' : 'Hotel';
@@ -82,6 +94,7 @@ Each object must match this exact schema:
       const rating = Math.min(5, Math.max(3.8, Number(item.rating) || 4.7));
       const reviewsCount = Number(item.reviewsCount) || 850;
       const name = String(item.name || '').trim();
+      const imagePool = type === 'Hostel' ? HOSTEL_IMAGES : HOTEL_IMAGES;
       return {
         id: `ai-real-${slug}-${idx}`,
         name,
@@ -93,9 +106,7 @@ Each object must match this exact schema:
         reviewsCount,
         reviewBadge: `★ ${rating} Verified (${reviewsCount.toLocaleString()} Reviews)`,
         paymentMethod: '💳 Cards & Online Accepted',
-        image: type === 'Hostel'
-          ? 'https://images.unsplash.com/photo-1555854877-bab0e564b8d5?auto=format&fit=crop&w=800&q=80'
-          : 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80',
+        image: imagePool[idx % imagePool.length],
         bookingLink: `https://www.booking.com/searchresults.html?ss=${encodeURIComponent(`${name} ${cleanCity}`)}`,
         hostelworldLink: `https://www.hostelworld.com/st/hostels/${encodeURIComponent(cleanCity.toLowerCase())}/`,
         googleHotelsLink: `https://www.google.com/travel/hotels/${encodeURIComponent(cleanCity)}?q=${encodeURIComponent(name)}`,

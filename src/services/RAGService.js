@@ -41,23 +41,25 @@ export const RAGService = {
     const cityName = rawCityName.charAt(0).toUpperCase() + rawCityName.slice(1);
     const queryLower = (topicQuery || '').toLowerCase();
 
-    // 1. Online Search via Supabase Cloud PostgreSQL (pgvector or direct query)
+    // 1. Online Search via Supabase Cloud PostgreSQL (pgvector RPC opt-in or direct query)
+    const enableVectorRpc = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_SUPABASE_ENABLE_VECTOR_RPC === 'true');
     if (isSupabaseConfigured && typeof navigator !== 'undefined' && navigator.onLine) {
       try {
-        // Step 1: Execute pgvector similarity search RPC on Supabase PostgreSQL
-        const { data: vectorMatches, error: vectorErr } = await supabase.rpc(
-          'match_knowledge_documents',
-          {
-            query_embedding: queryEmbedding,
-            match_threshold: 0.5,
-            match_count: 4
+        if (enableVectorRpc) {
+          const { data: vectorMatches, error: vectorErr } = await supabase.rpc(
+            'match_knowledge_documents',
+            {
+              query_embedding: queryEmbedding,
+              match_threshold: 0.5,
+              match_count: 4
+            }
+          );
+          if (!vectorErr && vectorMatches && vectorMatches.length > 0) {
+            docs = vectorMatches;
           }
-        );
+        }
 
-        if (!vectorErr && vectorMatches && vectorMatches.length > 0) {
-          docs = vectorMatches;
-        } else {
-          // Fallback: Query knowledge_documents table directly by destination_id
+        if (docs.length === 0) {
           const { data: directDocs } = await supabase
             .from('knowledge_documents')
             .select('id, title, document_type, content, source, language, metadata')
@@ -69,7 +71,7 @@ export const RAGService = {
           }
         }
       } catch (e) {
-        console.warn('[RAGService] Supabase pgvector search fallback:', e);
+        console.warn('[RAGService] Supabase search fallback:', e);
       }
     }
 

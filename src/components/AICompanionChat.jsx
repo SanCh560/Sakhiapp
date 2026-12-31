@@ -3,6 +3,19 @@ import { X, Send, Sparkles, Bot, ShieldCheck, MapPin, Volume2, HelpCircle, Arrow
 import { ChatService } from '../services/ChatService';
 import { speakWithAiVoice } from '../services/sakhiAiService';
 
+function renderMessageText(text) {
+  const parts = String(text || '').split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g);
+  return parts.map((part, i) => {
+    if (part.startsWith('**') && part.endsWith('**')) {
+      return <strong key={i} className="font-extrabold">{part.slice(2, -2)}</strong>;
+    }
+    if (part.startsWith('*') && part.endsWith('*')) {
+      return <em key={i} className="italic">{part.slice(1, -1)}</em>;
+    }
+    return <React.Fragment key={i}>{part}</React.Fragment>;
+  });
+}
+
 export default function AICompanionChat({ isOpen, onClose, currentStage, isOffline, destinationData, tripConfig, travellerProfile }) {
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -160,7 +173,7 @@ export default function AICompanionChat({ isOpen, onClose, currentStage, isOffli
                     : 'bg-white text-slate-800 border border-slate-200/90 font-medium rounded-tl-none shadow-2xs'
                 }`}
               >
-                {msg.text}
+                <div>{renderMessageText(msg.text)}</div>
                 {(msg.sender === 'sakhi' || msg.sender === 'aura') && (
                   <button
                     type="button"

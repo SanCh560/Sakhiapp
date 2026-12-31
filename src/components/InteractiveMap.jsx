@@ -58,13 +58,17 @@ const CITY_AIRPORTS = {
 /**
  * Helper to smoothly re-center Leaflet map whenever destination coordinates change
  */
-function MapRecenter({ center, zoom }) {
+function MapRecenter({ center, zoom, fitPoints = null }) {
   const map = useMap();
   useEffect(() => {
+    if (fitPoints && fitPoints.length === 2) {
+      map.fitBounds(fitPoints, { padding: [46, 46], maxZoom: 12, animate: true });
+      return;
+    }
     if (center && typeof center[0] === 'number' && typeof center[1] === 'number') {
       map.setView(center, zoom, { animate: true });
     }
-  }, [center[0], center[1], zoom, map]);
+  }, [center[0], center[1], zoom, fitPoints?.[0]?.[0], fitPoints?.[0]?.[1], fitPoints?.[1]?.[0], fitPoints?.[1]?.[1], map]);
   return null;
 }
 
@@ -152,7 +156,7 @@ export default function InteractiveMap({ spots = [], destinationData, tripConfig
           scrollWheelZoom={false}
           className="w-full h-full"
         >
-          <MapRecenter center={mapCenter} zoom={mapZoom} />
+          <MapRecenter center={mapCenter} zoom={mapZoom} fitPoints={isArrivalMode ? [airportCoords, hotelCoords] : null} />
 
           <TileLayer
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'

@@ -42,9 +42,9 @@ export default async function handler(req, res) {
     models: GEMINI_CHAT_MODELS,
     generationConfig: {
       temperature: 0.3,
-      maxOutputTokens: 1024
+      maxOutputTokens: 1536
     },
-    timeoutMs: 8000
+    timeoutMs: 12000
   });
 
   if (!result.ok) {

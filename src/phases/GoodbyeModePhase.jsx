@@ -780,7 +780,9 @@ export default function GoodbyeModePhase({
         <div className="p-3.5 rounded-2xl bg-purple-50/60 border border-purple-100 space-y-2 text-xs">
           <div className="flex items-center justify-between text-slate-800 font-bold">
             <span>Essential Departure Verifications</span>
-            <span className="text-[10px] text-purple-700 font-extrabold">4 / 4 Items Ready</span>
+            <span className="text-[10px] text-purple-700 font-extrabold">
+              {isFlightConfirmed ? '4 / 4' : '3 / 4'} Items Ready
+            </span>
           </div>
           <div className="space-y-1.5 text-slate-700 font-medium">
             <div className="flex items-center gap-2">
@@ -793,7 +795,11 @@ export default function GoodbyeModePhase({
             </div>
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-              <span>Airport Rail / Shuttle scheduled for {corridorTimes.transitFormatted}</span>
+              <span>
+                {isFlightConfirmed
+                  ? `Airport Rail / Shuttle scheduled for ${corridorTimes.transitFormatted}`
+                  : 'Select or enter your return flight above to schedule airport transit'}
+              </span>
             </div>
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
@@ -889,7 +895,7 @@ export default function GoodbyeModePhase({
           <div className="flex items-center justify-between">
             <span className="text-xs font-black uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
               <ImageIcon className="w-3.5 h-3.5 text-purple-600" />
-              Trip Photo Gallery ({tripPhotos.length} Photos)
+              Trip Photo Gallery ({tripPhotos.length} {tripPhotos.length === 1 ? 'Photo' : 'Photos'})
             </span>
             <span className="text-[11px] text-slate-400 font-medium">
               Click any photo to enlarge
@@ -943,7 +949,7 @@ export default function GoodbyeModePhase({
               Journal Notes & Travel Thoughts
             </h4>
             <span className="text-xs text-slate-400 font-medium">
-              {entries.length} Entries Archived
+              {entries.length} {entries.length === 1 ? 'Entry' : 'Entries'} Archived
             </span>
           </div>
 
