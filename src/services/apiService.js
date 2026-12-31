@@ -194,23 +194,57 @@ function getWeatherEmoji(condition) {
 }
 
 /**
- * 2. Fetch Real-Time Currency Exchange Rates via ExchangeRate API
+ * 2. Fetch Real-Time Currency Exchange Rates via Open Exchange Rates API (free, no API key required)
+ * Caches rates locally for 6 hours to stay fast and offline-friendly.
  */
-export async function fetchLiveExchangeRate(targetCurrencyCode, fallbackRate = 1.0) {
-  if (!EXCHANGE_KEY || EXCHANGE_KEY.includes('demo')) {
-    return fallbackRate;
+const EXCHANGE_CACHE_KEY = 'sakhi_live_exchange_rates_v1';
+const EXCHANGE_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+
+export async function fetchAllExchangeRates() {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const cachedRaw = localStorage.getItem(EXCHANGE_CACHE_KEY);
+      if (cachedRaw) {
+        const cached = JSON.parse(cachedRaw);
+        if (cached?.rates && Date.now() - (cached.updatedAt || 0) < EXCHANGE_CACHE_TTL_MS) {
+          return cached.rates;
+        }
+      }
+    }
+  } catch {
+    // ignore cache errors
   }
 
   try {
-    const response = await fetch(`https://open.er-api.com/v6/latest/USD`);
+    const response = await fetch('https://open.er-api.com/v6/latest/USD', {
+      signal: AbortSignal.timeout(5000)
+    });
     if (!response.ok) throw new Error(`Exchange Rate HTTP Error: ${response.status}`);
     const data = await response.json();
-
-    if (data.rates && data.rates[targetCurrencyCode]) {
-      return data.rates[targetCurrencyCode];
+    if (data?.rates && typeof data.rates === 'object') {
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem(EXCHANGE_CACHE_KEY, JSON.stringify({ rates: data.rates, updatedAt: Date.now() }));
+        }
+      } catch {
+        // ignore quota errors
+      }
+      return data.rates;
     }
   } catch (error) {
-    console.warn('Exchange Rate API fallback used:', error.message);
+    console.warn('[Exchange Rate API] Live fetch failed, using cached/fallback rates:', error.message);
+  }
+  return null;
+}
+
+export async function fetchLiveExchangeRate(targetCurrencyCode, fallbackRate = 1.0) {
+  if (!targetCurrencyCode) return fallbackRate;
+  const code = String(targetCurrencyCode).toUpperCase();
+  if (code === 'USD') return 1.0;
+
+  const rates = await fetchAllExchangeRates();
+  if (rates && rates[code]) {
+    return rates[code];
   }
   return fallbackRate;
 }

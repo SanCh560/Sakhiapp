@@ -10,6 +10,7 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "desktop": "electron .",
+    "start": "node server/index.js",
     "eval": "node src/eval/runEvaluation.js",
     "keep-alive": "node scripts/keep-alive.js"
   },

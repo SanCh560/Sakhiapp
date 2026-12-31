@@ -162,6 +162,7 @@ export default function GoodbyeModePhase({
   const [customPhotoUrl, setCustomPhotoUrl] = useState('');
   const [customPhotoCaption, setCustomPhotoCaption] = useState('');
 
+  const displayName = travellerProfile?.name?.split(' ')[0] || authUser?.name?.split(' ')[0] || 'Traveller';
   const actualStayName = (tripConfig?.stayConfirmed && tripConfig?.bookedStayName)
     ? tripConfig.bookedStayName
     : (tripConfig?.bookedStayName || `${destinationData?.cityName || 'City'} Stay`);

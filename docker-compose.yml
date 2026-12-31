@@ -1,0 +1,46 @@
+# Self-Hosted Stack: Sakhi App + Server-Side Gemini API + PostgreSQL 16 (pgvector)
+# Usage:
+#   1. Copy .env.example to .env and set GEMINI_API_KEY and POSTGRES_PASSWORD
+#   2. Run: docker compose up -d --build
+#   3. Visit: http://localhost:3000
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: sakhi
+      POSTGRES_USER: sakhi
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_strong_password}
+    volumes:
+      - sakhi_pgdata:/var/lib/postgresql/data
+      - ./supabase/migrations/20260809000001_initial_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./supabase/migrations/20260809000002_indexes_and_vector.sql:/docker-entrypoint-initdb.d/02_indexes.sql:ro
+      - ./supabase/migrations/20261231000001_full_schema_and_seed.sql:/docker-entrypoint-initdb.d/03_sync_and_seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sakhi -d sakhi"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build:
+      context: .
+      args:
+        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL:-}
+        VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY:-}
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: 3000
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}
+      DATABASE_URL: postgres://sakhi:${POSTGRES_PASSWORD:-change_me_strong_password}@db:5432/sakhi
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  sakhi_pgdata:

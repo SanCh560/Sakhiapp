@@ -68,7 +68,7 @@ function MapRecenter({ center, zoom }) {
   return null;
 }
 
-export default function InteractiveMap({ spots = [], destinationData, onSelectSpot, isArrivalMode = false }) {
+export default function InteractiveMap({ spots = [], destinationData, tripConfig = null, onSelectSpot, isArrivalMode = false }) {
   const [mapError, setMapError] = useState(false);
 
   // Dynamic center coordinates based on destination entity
@@ -224,7 +224,7 @@ export default function InteractiveMap({ spots = [], destinationData, onSelectSp
           </div>
           {isArrivalMode && (
             <a
-              href={`https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(airportInfo.name)}&destination=${encodeURIComponent((destinationData?.accommodations?.[0]?.name || cityName + ' Stay') + ', ' + cityName)}&travelmode=transit`}
+              href={`https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(tripConfig?.destinationAirport || airportInfo.name)}&destination=${encodeURIComponent(((tripConfig?.stayConfirmed && tripConfig?.bookedStayName) ? tripConfig.bookedStayName : `${cityName} Central Station`) + ', ' + cityName)}&travelmode=transit`}
               target="_blank"
               rel="noopener noreferrer"
               className="bg-violet-600 hover:bg-violet-700 text-white font-extrabold text-[11px] px-3 py-1.5 rounded-xl shadow-md border border-violet-400/30 flex items-center gap-1.5 pointer-events-auto transition-transform hover:scale-105 cursor-pointer"

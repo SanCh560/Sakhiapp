@@ -117,15 +117,33 @@ export function estimateFlightCost({ homeCountry = 'United States', destinationC
  */
 export const HOME_CURRENCY_RATES = {
   USD: 1.0,
-  EUR: 0.92,
-  GBP: 0.78,
-  CAD: 1.36,
-  AUD: 1.52,
-  JPY: 154.5,
-  INR: 83.5,
+  EUR: 0.94,
+  GBP: 0.79,
+  CAD: 1.38,
+  AUD: 1.56,
+  JPY: 162.0,
+  INR: 93.5,
   CHF: 0.90,
-  NZD: 1.65
+  NZD: 1.69,
+  SEK: 10.8,
+  DKK: 7.0,
+  NOK: 11.1,
+  SGD: 1.35,
+  THB: 34.5,
+  KRW: 1380.0
 };
+
+/**
+ * Dynamically update in-memory currency rates from live open.er-api.com feed.
+ */
+export function applyLiveCurrencyRates(ratesMap) {
+  if (!ratesMap || typeof ratesMap !== 'object') return;
+  for (const code of Object.keys(HOME_CURRENCY_RATES)) {
+    if (typeof ratesMap[code] === 'number' && ratesMap[code] > 0) {
+      HOME_CURRENCY_RATES[code] = ratesMap[code];
+    }
+  }
+}
 
 export const CURRENCY_SYMBOLS = {
   USD: '$',
@@ -137,6 +155,12 @@ export const CURRENCY_SYMBOLS = {
   INR: '₹',
   CHF: 'CHF',
   NZD: 'NZ$',
+  SEK: 'kr',
+  DKK: 'kr',
+  NOK: 'kr',
+  SGD: 'S$',
+  THB: '฿',
+  KRW: '₩',
   CZK: 'Kč'
 };
 

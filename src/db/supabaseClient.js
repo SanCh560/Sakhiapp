@@ -1,34 +1,44 @@
 /**
  * Sakhi Supabase Client Configuration
- * 
- * Provides native PostgreSQL connectivity, Realtime Subscriptions,
- * Row Level Security (RLS), and pgvector RAG search via Supabase Cloud.
+ *
+ * Provides PostgreSQL connectivity, Realtime Subscriptions,
+ * Row Level Security (RLS), and pgvector RAG search via Supabase Cloud
+ * or a self-hosted Supabase / PostgREST instance.
  */
 
 import { createClient } from '@supabase/supabase-js';
 
-// Read credentials safely from Vite env or Node process.env
 const env = (typeof import.meta !== 'undefined' && import.meta.env) ? import.meta.env : (typeof process !== 'undefined' ? process.env : {});
-const SUPABASE_URL = env?.VITE_SUPABASE_URL || 'https://xyzcompany.supabase.co';
-const SUPABASE_ANON_KEY = env?.VITE_SUPABASE_ANON_KEY || 'public-anon-key-placeholder';
+const SUPABASE_URL = (env?.VITE_SUPABASE_URL || '').trim();
+const SUPABASE_ANON_KEY = (env?.VITE_SUPABASE_ANON_KEY || '').trim();
 
-// Create Supabase Client
-export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+export const isSupabaseConfigured = Boolean(
+  SUPABASE_URL &&
+  SUPABASE_ANON_KEY &&
+  !SUPABASE_URL.includes('xyzcompany') &&
+  !SUPABASE_ANON_KEY.includes('placeholder')
+);
+
+// Create Supabase Client (safe placeholder prevents crash in pure local-first mode)
+export const supabase = createClient(
+  isSupabaseConfigured ? SUPABASE_URL : 'https://local-first.invalid',
+  isSupabaseConfigured ? SUPABASE_ANON_KEY : 'local-first-mode'
+);
 
 /**
- * Utility helper to test live connection to Supabase cloud database
+ * Utility helper to test live connection to Supabase PostgreSQL database
  */
 export async function testSupabaseConnection() {
+  if (!isSupabaseConfigured) {
+    return { isConnected: false, mode: 'local-first', error: 'Supabase env vars not set; using local-first database.' };
+  }
   try {
     const { data, error } = await supabase.from('destinations').select('id, city_name').limit(1);
     if (error) {
-      console.warn('[Supabase Cloud] Connection Notice:', error.message);
-      return { isConnected: false, error: error.message };
+      return { isConnected: false, mode: 'fallback-local', error: error.message };
     }
-    console.log('[Supabase Cloud] Connected successfully to PostgreSQL database!');
-    return { isConnected: true, data };
+    return { isConnected: true, mode: 'cloud', rowCount: data?.length ?? 0, data };
   } catch (err) {
-    console.warn('[Supabase Cloud] Offline / Local fallback active:', err.message);
-    return { isConnected: false, error: err.message };
+    return { isConnected: false, mode: 'offline-local', error: err.message };
   }
 }

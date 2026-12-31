@@ -27,7 +27,10 @@ export default function EmergencyModal({ isOpen, onClose, destinationData }) {
         {/* Emergency Call Buttons */}
         <div className="space-y-2">
           <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">One-Tap Direct Dial</span>
-          {destinationData.emergencyContacts.map((contact, idx) => (
+          {(destinationData.emergencyContacts && destinationData.emergencyContacts.length > 0
+            ? destinationData.emergencyContacts
+            : [{ name: 'Universal Emergency Services', number: '112', label: 'Police / Medical / Fire' }]
+          ).map((contact, idx) => (
             <a
               key={idx}
               href={`tel:${contact.number}`}

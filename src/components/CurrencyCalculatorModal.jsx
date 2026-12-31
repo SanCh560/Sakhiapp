@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, DollarSign, ArrowRightLeft, CreditCard, AlertCircle, Coins, Sparkles } from 'lucide-react';
+import { fetchAllExchangeRates } from '../services/apiService';
+import { HOME_CURRENCY_RATES, CURRENCY_SYMBOLS, applyLiveCurrencyRates } from '../services/budgetCalculatorService';
 
 export default function CurrencyCalculatorModal({ isOpen, onClose, destinationData, travellerProfile }) {
   const [homeCurrency, setHomeCurrency] = useState(() => {
@@ -10,6 +12,19 @@ export default function CurrencyCalculatorModal({ isOpen, onClose, destinationDa
     return travellerProfile?.preferredCurrency || (travellerProfile?.homeCountry === 'United Kingdom' ? 'GBP' : 'USD');
   });
   const [homeAmount, setHomeAmount] = useState('50');
+  const [liveRates, setLiveRates] = useState(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    fetchAllExchangeRates().then((rates) => {
+      if (active && rates) {
+        setLiveRates(rates);
+        applyLiveCurrencyRates(rates);
+      }
+    });
+    return () => { active = false; };
+  }, [isOpen]);
 
   // Keep homeCurrency synchronized if travellerProfile changes
   useEffect(() => {
@@ -27,28 +42,12 @@ export default function CurrencyCalculatorModal({ isOpen, onClose, destinationDa
 
   if (!isOpen || !destinationData) return null;
 
-  const destCode = destinationData.currencyCode || 'USD';
+  const destCode = (destinationData.currencyCode || 'USD').toUpperCase();
   const destSymbol = destinationData.currency || '$';
-  const rateToUSD = destinationData.exchangeRateToUSD || 1.0;
+  const rateToUSD = (liveRates && liveRates[destCode]) || destinationData.exchangeRateToUSD || 1.0;
 
-  // Home currency rates relative to USD
-  const homeRates = {
-    USD: 1.0,
-    EUR: 0.92,
-    GBP: 0.78,
-    CAD: 1.36,
-    AUD: 1.52,
-    JPY: 154.5
-  };
-
-  const homeSymbols = {
-    USD: '$',
-    EUR: '€',
-    GBP: '£',
-    CAD: 'CA$',
-    AUD: 'A$',
-    JPY: '¥'
-  };
+  const homeRates = liveRates ? { ...HOME_CURRENCY_RATES, ...liveRates } : HOME_CURRENCY_RATES;
+  const homeSymbols = CURRENCY_SYMBOLS;
 
   const currentHomeRate = homeRates[homeCurrency] || 1.0;
   const homeSymbol = homeSymbols[homeCurrency] || '$';
@@ -96,9 +95,13 @@ export default function CurrencyCalculatorModal({ isOpen, onClose, destinationDa
                 <option value="USD">USD ($)</option>
                 <option value="EUR">EUR (€)</option>
                 <option value="GBP">GBP (£)</option>
-                <option value="CAD">CAD ($)</option>
-                <option value="AUD">AUD ($)</option>
+                <option value="CAD">CAD (CA$)</option>
+                <option value="AUD">AUD (A$)</option>
                 <option value="JPY">JPY (¥)</option>
+                <option value="INR">INR (₹)</option>
+                <option value="CHF">CHF</option>
+                <option value="SGD">SGD (S$)</option>
+                <option value="NZD">NZD (NZ$)</option>
               </select>
             </div>
             <div className="relative">

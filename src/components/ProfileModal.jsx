@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, User, Shield, Sparkles, Check, Lock, Mail, LogOut, ShieldCheck, Download, Trash2, KeyRound, Sliders, History, MapPin, Plus, Compass, Globe, Bell, Calendar, FileText, Camera, CreditCard, CheckCircle2, RefreshCw, HelpCircle, PhoneCall, MessageCircle, Search, ChevronDown, Unlock, Train, BatteryCharging, Heart, Coffee } from 'lucide-react';
 import { INSPIRATIONAL_WOMEN } from '../data/inspirationalWomenData';
 import { TravellerMemoryService } from '../services/TravellerMemoryService';
+import { exportWorkspaceBackup, importWorkspaceBackup } from '../db/schemaMap';
 
 export default function ProfileModal({
   isOpen,
@@ -1096,6 +1097,61 @@ export default function ProfileModal({
                       <ShieldCheck className="w-3 h-3 text-emerald-600" /> Verified
                     </span>
                   </div>
+                </div>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-violet-50/70 border border-violet-200 space-y-2.5">
+                <h4 className="text-xs font-extrabold text-violet-950 uppercase tracking-wider flex items-center gap-1.5">
+                  <Download className="w-4 h-4 text-violet-600" /> Data Portability & Self-Hosted Backup
+                </h4>
+                <p className="text-[11px] text-slate-600 font-medium">
+                  Export all your trips, packing checklists, chat history, memories, and journal entries as a portable JSON file, or restore a backup anytime.
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const backup = exportWorkspaceBackup();
+                      if (!backup) return;
+                      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement('a');
+                      a.href = url;
+                      a.download = `sakhi-backup-${new Date().toISOString().slice(0, 10)}.json`;
+                      a.click();
+                      URL.revokeObjectURL(url);
+                    }}
+                    className="py-2.5 px-3 rounded-xl bg-white hover:bg-violet-100 text-violet-800 border border-violet-200 font-extrabold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Export Backup</span>
+                  </button>
+                  <label className="py-2.5 px-3 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-extrabold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors">
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>Import Backup</span>
+                    <input
+                      type="file"
+                      accept="application/json"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const reader = new FileReader();
+                        reader.onload = (ev) => {
+                          try {
+                            const parsed = JSON.parse(String(ev.target?.result || '{}'));
+                            const res = importWorkspaceBackup(parsed);
+                            if (res.ok) {
+                              window.location.reload();
+                            }
+                          } catch {
+                            // invalid JSON ignored
+                          }
+                        };
+                        reader.readAsText(file);
+                      }}
+                    />
+                  </label>
                 </div>
               </div>
 

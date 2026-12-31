@@ -14,19 +14,8 @@ export default function ArrivalModePhase({
   onSaveTripConfig,
   onGoToSoloDays
 }) {
-  if (!destinationData || !tripConfig?.destId) {
-    return (
-      <div className="p-8 rounded-3xl bg-white border border-slate-200 text-center space-y-3">
-        <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
-          <ShieldCheck className="w-6 h-6" />
-        </div>
-        <h3 className="text-base font-black text-slate-900">No Active Trip Selected</h3>
-        <p className="text-xs text-slate-500 max-w-sm mx-auto">
-          Arrival safety corridors, airport transit options, and offline vector maps activate once you select or plan a trip.
-        </p>
-      </div>
-    );
-  }
+  const [selectedTransport, setSelectedTransport] = useState(null);
+  const [playingAudioId, setPlayingAudioId] = useState(null);
 
   // Dynamic fallback arrival routes tailored to destination
   const cityName = destinationData?.cityName || 'City';
@@ -77,16 +66,36 @@ export default function ArrivalModePhase({
     : defaultRoutes;
 
   // Score candidate routes dynamically using Central Recommendation Engine!
-  const scoredRoutes = scoreRecommendationList(
-    rawRoutes,
-    travellerProfile || { budgetTier: 'Balanced ($$)', accPreference: 'Hostel / Female Pods' },
-    tripConfig || { durationDays: 5, bookedStayName: '' },
-    destinationData
-  );
+  const scoredRoutes = destinationData
+    ? scoreRecommendationList(
+        rawRoutes,
+        travellerProfile || { budgetTier: 'Balanced ($$)', accPreference: 'Hostel / Female Pods' },
+        tripConfig || { durationDays: 5, bookedStayName: '' },
+        destinationData
+      )
+    : [];
 
-  const [selectedTransport, setSelectedTransport] = useState(scoredRoutes[0] || null);
-  const [playingAudioId, setPlayingAudioId] = useState(null);
+  useEffect(() => {
+    if (scoredRoutes.length > 0) {
+      setSelectedTransport(scoredRoutes[0]);
+    }
+  }, [destinationData?.id]);
 
+  if (!destinationData || !tripConfig?.destId) {
+    return (
+      <div className="p-8 rounded-3xl bg-white border border-slate-200 text-center space-y-3">
+        <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
+          <ShieldCheck className="w-6 h-6" />
+        </div>
+        <h3 className="text-base font-black text-slate-900">No Active Trip Selected</h3>
+        <p className="text-xs text-slate-500 max-w-sm mx-auto">
+          Arrival safety corridors, airport transit options, and offline vector maps activate once you select or plan a trip.
+        </p>
+      </div>
+    );
+  }
+
+  const activeTransport = selectedTransport || scoredRoutes[0] || null;
   const isStayConfirmed = Boolean(tripConfig?.stayConfirmed && tripConfig?.bookedStayName);
   const isFlightConfirmed = Boolean(tripConfig?.flightConfirmed && tripConfig?.flightNumber);
   const bookedStayName = isStayConfirmed ? tripConfig.bookedStayName : `${cityName} Central Area`;
@@ -97,12 +106,6 @@ export default function ArrivalModePhase({
   const googleMapsTransitUrl = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(airportOrigin)}&destination=${encodeURIComponent(stayDestination)}&travelmode=transit`;
   const googleMapsDrivingUrl = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(airportOrigin)}&destination=${encodeURIComponent(stayDestination)}&travelmode=driving`;
   const googleMapsWalkingUrl = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(airportOrigin)}&destination=${encodeURIComponent(stayDestination)}&travelmode=walking`;
-
-  useEffect(() => {
-    if (scoredRoutes.length > 0) {
-      setSelectedTransport(scoredRoutes[0]);
-    }
-  }, [destinationData?.id]);
 
   const handlePlayAudio = (idx, card) => {
     setPlayingAudioId(idx);
@@ -308,7 +311,7 @@ export default function ArrivalModePhase({
           </div>
         </div>
 
-        <InteractiveMap isArrivalMode={true} spots={destinationData.soloSpots || []} destinationData={destinationData} />
+        <InteractiveMap isArrivalMode={true} spots={destinationData.soloSpots || []} destinationData={destinationData} tripConfig={tripConfig} />
 
         {/* OFFLINE PACK & GOOGLE MAPS NAVIGATION CORRIDOR CARD */}
         <div className="p-4 sm:p-5 rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-violet-950 text-white border border-slate-700 shadow-lg space-y-3.5">
@@ -399,7 +402,7 @@ export default function ArrivalModePhase({
         <div className="space-y-3">
           {scoredRoutes.map((rec) => {
             const option = rec.item;
-            const isSelected = selectedTransport?.item?.id === option.id || selectedTransport?.id === option.id;
+            const isSelected = activeTransport?.item?.id === option.id || activeTransport?.id === option.id;
             const highlights = option.safetyHighlights || ['Official airport transfer', 'CCTV & lighting'];
             const steps = option.stepByStep || ['Exit arrivals', 'Board airport bus', 'Disembark at hotel'];
             const isTaxiOption = (option.mode || option.name || '').toLowerCase().includes('taxi') || (option.mode || option.name || '').toLowerCase().includes('cab');

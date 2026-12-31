@@ -10,8 +10,9 @@
  * - Conversation context & extracted user intents
  */
 
-import { supabase } from '../db/supabaseClient.js';
+import { supabase, isSupabaseConfigured } from '../db/supabaseClient.js';
 import { db } from '../db/databaseManager.js';
+import { isValidUuid, generateUuid } from '../db/schemaMap.js';
 
 export const TravellerMemoryService = {
   /**
@@ -51,8 +52,8 @@ export const TravellerMemoryService = {
       console.warn('[TravellerMemoryService] LocalStorage read notice:', err);
     }
 
-    // 2. Fetch from Supabase if online
-    if (navigator.onLine && userId && userId !== 'guest') {
+    // 2. Fetch from Supabase if online, configured, and userId is a valid UUID
+    if (isSupabaseConfigured && typeof navigator !== 'undefined' && navigator.onLine && isValidUuid(userId)) {
       try {
         const { data: userProfile } = await supabase.from('users').select('*').eq('id', userId).single();
         if (userProfile) {
@@ -200,7 +201,7 @@ export const TravellerMemoryService = {
    */
   async recordPreference(userId = 'usr-default-1', preferenceKey, preferenceValue, source = 'User Selection') {
     const memoryRecord = {
-      id: `mem-${Date.now()}-${Math.floor(Math.random()*1000)}`,
+      id: generateUuid(),
       user_id: userId,
       preference_key: preferenceKey,
       preference_value: preferenceValue,
@@ -214,19 +215,19 @@ export const TravellerMemoryService = {
 
     // Save in localStorage
     try {
-      const existingStr = localStorage.getItem('sakhi_traveller_memory') || localStorage.getItem('aura_traveller_memory');
-      const existing = existingStr ? JSON.parse(existingStr) : [];
-      // Replace if key exists, otherwise append
-      const updated = existing.filter(m => m.preference_key !== preferenceKey);
-      updated.push(memoryRecord);
-      localStorage.setItem('sakhi_traveller_memory', JSON.stringify(updated));
-      localStorage.setItem('aura_traveller_memory', JSON.stringify(updated));
+      if (typeof localStorage !== 'undefined') {
+        const existingStr = localStorage.getItem('sakhi_traveller_memory') || localStorage.getItem('aura_traveller_memory');
+        const existing = existingStr ? JSON.parse(existingStr) : [];
+        const updated = existing.filter(m => m.preference_key !== preferenceKey);
+        updated.push(memoryRecord);
+        localStorage.setItem('sakhi_traveller_memory', JSON.stringify(updated));
+      }
     } catch (e) {
       console.warn('[TravellerMemoryService] Local storage write warning:', e);
     }
 
-    // Sync with Supabase if online
-    if (navigator.onLine) {
+    // Sync with Supabase only when configured and userId is a real UUID
+    if (isSupabaseConfigured && typeof navigator !== 'undefined' && navigator.onLine && isValidUuid(userId)) {
       try {
         await supabase.from('traveller_memory').upsert([memoryRecord]);
       } catch (e) {

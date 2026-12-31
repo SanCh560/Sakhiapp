@@ -9,14 +9,15 @@
  * - ArrivalSessionService (Flagship Arrival Mode Session Analytics)
  */
 
-import { supabase } from '../db/supabaseClient.js';
+import { supabase, isSupabaseConfigured } from '../db/supabaseClient.js';
 import { db } from '../db/databaseManager.js';
 import { syncService } from './syncService.js';
+import { isValidUuid } from '../db/schemaMap.js';
 
 // 1. TRIP SERVICE
 export const TripService = {
   async getPlannedTrips(userId = 'usr-default-1') {
-    if (navigator.onLine) {
+    if (isSupabaseConfigured && typeof navigator !== 'undefined' && navigator.onLine && isValidUuid(userId)) {
       try {
         const { data, error } = await supabase
           .from('trips')
@@ -124,8 +125,8 @@ export async function syncUserToDatabase(userObj, profileData = {}) {
     console.warn('[Database] Local DB users upsert error:', err);
   }
 
-  // 2. Synchronize to Supabase Cloud public.users if online and session is active
-  if (navigator.onLine) {
+  // 2. Synchronize to Supabase Cloud public.users if configured, online, and UUID valid
+  if (isSupabaseConfigured && typeof navigator !== 'undefined' && navigator.onLine && isValidUuid(userObj.id)) {
     try {
       const { data: sessionData } = await supabase.auth.getSession();
       const currentSession = sessionData?.session;
@@ -170,7 +171,7 @@ export async function syncUserToDatabase(userObj, profileData = {}) {
 // 2. PROFILE SERVICE
 export const ProfileService = {
   async getProfile(userId = 'usr-default-1') {
-    if (navigator.onLine) {
+    if (isSupabaseConfigured && typeof navigator !== 'undefined' && navigator.onLine && isValidUuid(userId)) {
       try {
         const { data, error } = await supabase
           .from('users')
@@ -215,7 +216,7 @@ export const ProfileService = {
 export const DestinationService = {
   async getDestination(destId) {
     if (!destId) return null;
-    if (navigator.onLine) {
+    if (isSupabaseConfigured && typeof navigator !== 'undefined' && navigator.onLine) {
       try {
         const { data, error } = await supabase
           .from('destinations')

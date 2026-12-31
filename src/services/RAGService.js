@@ -8,7 +8,7 @@
  * RAG does NOT directly decide "What should this traveller book?"
  */
 
-import { supabase } from '../db/supabaseClient.js';
+import { supabase, isSupabaseConfigured } from '../db/supabaseClient.js';
 import { db } from '../db/databaseManager.js';
 import { liveSearchService } from './liveSearchService.js';
 
@@ -42,7 +42,7 @@ export const RAGService = {
     const queryLower = (topicQuery || '').toLowerCase();
 
     // 1. Online Search via Supabase Cloud PostgreSQL (pgvector or direct query)
-    if (navigator.onLine) {
+    if (isSupabaseConfigured && typeof navigator !== 'undefined' && navigator.onLine) {
       try {
         // Step 1: Execute pgvector similarity search RPC on Supabase PostgreSQL
         const { data: vectorMatches, error: vectorErr } = await supabase.rpc(
